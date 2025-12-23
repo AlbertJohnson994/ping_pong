@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ping-Pong Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      font-family: 'Arial', sans-serif;
+      overflow: hidden;
+    }
+
+    .game-container {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+    }
+
+    canvas {
+      display: block;
+      background-color: #0c2d1a;
+    }
+
+    .game-info {
+      position: absolute;
+      top: 20px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: white;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .score {
+      font-size: 72px;
+      font-weight: bold;
+      text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .score-human {
+      color: #4cc9f0;
+      position: absolute;
+      left: 25%;
+      transform: translateX(-50%);
+    }
+
+    .score-computer {
+      color: #f04c7a;
+      position: absolute;
+      right: 25%;
+      transform: translateX(50%);
+    }
+
+    .game-title {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 24px;
+      color: #fff;
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    .controls {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: white;
+      text-align: center;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 15px 25px;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    .controls p {
+      margin: 5px 0;
+    }
+
+    .controls kbd {
+      background: #333;
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid #555;
+    }
+
+    .game-over {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.9);
+      padding: 40px;
+      border-radius: 15px;
+      text-align: center;
+      color: white;
+      display: none;
+      z-index: 100;
+      min-width: 300px;
+    }
+
+    .game-over h2 {
+      font-size: 36px;
+      margin-bottom: 20px;
+      color: #ff6b6b;
+    }
+
+    .game-over .winner {
+      font-size: 24px;
+      margin-bottom: 30px;
+      color: #4cc9f0;
+    }
+
+    .restart-btn {
+      background: linear-gradient(135deg, #4cc9f0 0%, #4361ee 100%);
+      border: none;
+      color: white;
+      padding: 12px 30px;
+      font-size: 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .restart-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 5px 15px rgba(67, 97, 238, 0.4);
+    }
+
+    @media (max-width: 768px) {
+      .score {
+        font-size: 48px;
+      }
+
+      .game-title {
+        font-size: 18px;
+      }
+
+      .controls {
+        font-size: 12px;
+        padding: 10px 15px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="game-container">
+    <div class="game-info">
+      <div class="game-title">🏓 PING-PONG 🏓</div>
+      <div class="score">
+        <span class="score-human" id="human-score">0</span>
+        <span class="score-computer" id="computer-score">0</span>
+      </div>
+    </div>
+
+    <canvas id="game-canvas"></canvas>
+
+    <div class="controls">
+      <p>🎮 CONTROLES:</p>
+      <p>Use o <kbd>MOUSE</kbd> para mover a raquete esquerda</p>
+      <p>Pressione <kbd>ESPAÇO</kbd> para pausar/continuar</p>
+      <p>Pressione <kbd>R</kbd> para reiniciar o jogo</p>
+    </div>
+
+    <div class="game-over" id="game-over">
+      <h2>FIM DE JOGO!</h2>
+      <div class="winner" id="winner-text"></div>
+      <button class="restart-btn" onclick="restartGame()">Jogar Novamente</button>
+    </div>
+  </div>
+
+  <script>
+    // ============= CONFIGURAÇÕES E CONSTANTES =============
+    const CONFIG = {
+      PADDLE_WIDTH: 15,
+      PADDLE_HEIGHT: 150,
+      BALL_RADIUS: 15,
+      BALL_SPEED: 6,
+      COMPUTER_SPEED: 5,
+      GAP_X: 20,
+      WINNING_SCORE: 5,
+      COLORS: {
+        FIELD: '#0c2d1a',
+        LINE: '#2a8c5c',
+        PADDLE: '#4cc9f0',
+        COMPUTER_PADDLE: '#f04c7a',
+        BALL: '#ffffff',
+        TEXT: '#ffffff'
+      }
+    };
+
+    // ============= ELEMENTOS DO DOM =============
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const humanScoreEl = document.getElementById('human-score');
+    const computerScoreEl = document.getElementById('computer-score');
+    const gameOverEl = document.getElementById('game-over');
+    const winnerTextEl = document.getElementById('winner-text');
+
+    // ============= ESTADO DO JOGO =============
+    let gameState = {
+      field: { width: 0, height: 0 },
+      mouse: { x: 0, y: 0 },
+      leftPaddle: { x: 0, y: 0, width: CONFIG.PADDLE_WIDTH, height: CONFIG.PADDLE_HEIGHT },
+      rightPaddle: {
+        x: 0,
+        y: 0,
+        width: CONFIG.PADDLE_WIDTH,
+        height: CONFIG.PADDLE_HEIGHT,
+        speed: CONFIG.COMPUTER_SPEED
+      },
+      ball: {
+        x: 0,
+        y: 0,
+        radius: CONFIG.BALL_RADIUS,
+        speed: CONFIG.BALL_SPEED,
+        velocityX: 1,
+        velocityY: 1
+      },
+      score: { human: 0, computer: 0 },
+      isPaused: false,
+      isGameOver: false
+    };
+
+    // ============= INICIALIZAÇÃO =============
+    function init() {
+      resizeCanvas();
+      resetGame();
+      window.addEventListener('resize', resizeCanvas);
+      canvas.addEventListener('mousemove', updateMousePosition);
+      document.addEventListener('keydown', handleKeyPress);
+
+      // Iniciar loop do jogo
+      gameLoop();
+    }
+
+    function resizeCanvas() {
+      gameState.field.width = canvas.width = window.innerWidth;
+      gameState.field.height = canvas.height = window.innerHeight;
+
+      // Reposicionar elementos
+      gameState.leftPaddle.x = CONFIG.GAP_X;
+      gameState.rightPaddle.x = gameState.field.width - CONFIG.PADDLE_WIDTH - CONFIG.GAP_X;
+
+      // Centralizar raquetes
+      gameState.leftPaddle.y = (gameState.field.height - CONFIG.PADDLE_HEIGHT) / 2;
+      gameState.rightPaddle.y = (gameState.field.height - CONFIG.PADDLE_HEIGHT) / 2;
+
+      // Centralizar bola
+      resetBall();
+    }
+
+    function resetBall() {
+      gameState.ball.x = gameState.field.width / 2;
+      gameState.ball.y = gameState.field.height / 2;
+
+      // Direção aleatória
+      gameState.ball.velocityX = Math.random() > 0.5 ? 1 : -1;
+      gameState.ball.velocityY = (Math.random() - 0.5) * 2;
+
+      // Normalizar velocidade
+      const magnitude = Math.sqrt(
+        gameState.ball.velocityX ** 2 + gameState.ball.velocityY ** 2
+      );
+      gameState.ball.velocityX /= magnitude;
+      gameState.ball.velocityY /= magnitude;
+    }
+
+    function resetGame() {
+      gameState.score = { human: 0, computer: 0 };
+      gameState.rightPaddle.speed = CONFIG.COMPUTER_SPEED;
+      gameState.ball.speed = CONFIG.BALL_SPEED;
+      gameState.isGameOver = false;
+      gameState.isPaused = false;
+      gameOverEl.style.display = 'none';
+      updateScoreDisplay();
+      resetBall();
+    }
+
+    function restartGame() {
+      resetGame();
+    }
+
+    // ============= CONTROLES =============
+    function updateMousePosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      gameState.mouse.y = event.clientY - rect.top;
+    }
+
+    function handleKeyPress(event) {
+      switch (event.code) {
+        case 'Space':
+          togglePause();
+          break;
+        case 'KeyR':
+          if (event.ctrlKey || gameState.isGameOver) {
+            resetGame();
+          }
+          break;
+      }
+    }
+
+    function togglePause() {
+      gameState.isPaused = !gameState.isPaused;
+    }
+
+    // ============= LÓGICA DO JOGO =============
+    function update() {
+      if (gameState.isPaused || gameState.isGameOver) return;
+
+      // Movimentar raquete do jogador
+      gameState.leftPaddle.y = gameState.mouse.y - CONFIG.PADDLE_HEIGHT / 2;
+
+      // Limitar movimento da raquete
+      gameState.leftPaddle.y = Math.max(0, Math.min(
+        gameState.leftPaddle.y,
+        gameState.field.height - CONFIG.PADDLE_HEIGHT
+      ));
+
+      // Movimentar raquete do computador (IA simples)
+      const paddleCenter = gameState.rightPaddle.y + CONFIG.PADDLE_HEIGHT / 2;
+      if (paddleCenter < gameState.ball.y - 35) {
+        gameState.rightPaddle.y += gameState.rightPaddle.speed;
+      } else if (paddleCenter > gameState.ball.y + 35) {
+        gameState.rightPaddle.y -= gameState.rightPaddle.speed;
+      }
+
+      // Limitar movimento da raquete do computador
+      gameState.rightPaddle.y = Math.max(0, Math.min(
+        gameState.rightPaddle.y,
+        gameState.field.height - CONFIG.PADDLE_HEIGHT
+      ));
+
+      // Atualizar posição da bola
+      gameState.ball.x += gameState.ball.velocityX * gameState.ball.speed;
+      gameState.ball.y += gameState.ball.velocityY * gameState.ball.speed;
+
+      // Colisão com as bordas superior e inferior
+      if (gameState.ball.y - gameState.ball.radius < 0 ||
+        gameState.ball.y + gameState.ball.radius > gameState.field.height) {
+        gameState.ball.velocityY *= -1;
+
+        // Garantir que a bola não fique presa na borda
+        gameState.ball.y = Math.max(
+          gameState.ball.radius,
+          Math.min(gameState.ball.y, gameState.field.height - gameState.ball.radius)
+        );
+      }
+
+      // Determinar qual raquete está sendo atingida
+      let player = gameState.ball.x < gameState.field.width / 2 ?
+        gameState.leftPaddle : gameState.rightPaddle;
+
+      // Detectar colisão com as raquetes
+      if (checkPaddleCollision(player)) {
+        // Calcular ângulo de rebatimento baseado no local de impacto
+        const collidePoint = (gameState.ball.y - (player.y + CONFIG.PADDLE_HEIGHT / 2)) /
+          (CONFIG.PADDLE_HEIGHT / 2);
+        const angleRad = collidePoint * (Math.PI / 4); // Ângulo máximo de 45 graus
+
+        // Direção da bola
+        const direction = gameState.ball.x < gameState.field.width / 2 ? 1 : -1;
+
+        // Atualizar velocidade
+        gameState.ball.velocityX = direction * Math.cos(angleRad);
+        gameState.ball.velocityY = Math.sin(angleRad);
+
+        // Aumentar velocidade gradualmente
+        gameState.ball.speed += 0.2;
+
+        // Aumentar velocidade do computador
+        if (player === gameState.rightPaddle) {
+          gameState.rightPaddle.speed += 0.1;
+        }
+      }
+
+      // Pontuação
+      if (gameState.ball.x - gameState.ball.radius < 0) {
+        // Ponto do computador
+        gameState.score.computer++;
+        updateScoreDisplay();
+        resetBall();
+        checkGameOver();
+      } else if (gameState.ball.x + gameState.ball.radius > gameState.field.width) {
+        // Ponto do jogador
+        gameState.score.human++;
+        updateScoreDisplay();
+        resetBall();
+        checkGameOver();
+      }
+    }
+
+    function checkPaddleCollision(paddle) {
+      return gameState.ball.x - gameState.ball.radius < paddle.x + paddle.width &&
+        gameState.ball.x + gameState.ball.radius > paddle.x &&
+        gameState.ball.y - gameState.ball.radius < paddle.y + paddle.height &&
+        gameState.ball.y + gameState.ball.radius > paddle.y;
+    }
+
+    function checkGameOver() {
+      if (gameState.score.human >= CONFIG.WINNING_SCORE ||
+        gameState.score.computer >= CONFIG.WINNING_SCORE) {
+        gameState.isGameOver = true;
+
+        const winner = gameState.score.human > gameState.score.computer ?
+          "JOGADOR" : "COMPUTADOR";
+        winnerTextEl.textContent = `${winner} VENCEU!`;
+        gameOverEl.style.display = 'block';
+      }
+    }
+
+    function updateScoreDisplay() {
+      humanScoreEl.textContent = gameState.score.human;
+      computerScoreEl.textContent = gameState.score.computer;
+    }
+
+    // ============= RENDERIZAÇÃO =============
+    function draw() {
+      // Limpar canvas
+      ctx.fillStyle = CONFIG.COLORS.FIELD;
+      ctx.fillRect(0, 0, gameState.field.width, gameState.field.height);
+
+      // Desenhar linha central
+      ctx.fillStyle = CONFIG.COLORS.LINE;
+      ctx.fillRect(
+        gameState.field.width / 2 - 2,
+        0,
+        4,
+        gameState.field.height
+      );
+
+      // Desenhar raquete do jogador
+      ctx.fillStyle = CONFIG.COLORS.PADDLE;
+      ctx.fillRect(
+        gameState.leftPaddle.x,
+        gameState.leftPaddle.y,
+        gameState.leftPaddle.width,
+        gameState.leftPaddle.height
+      );
+
+      // Desenhar raquete do computador
+      ctx.fillStyle = CONFIG.COLORS.COMPUTER_PADDLE;
+      ctx.fillRect(
+        gameState.rightPaddle.x,
+        gameState.rightPaddle.y,
+        gameState.rightPaddle.width,
+        gameState.rightPaddle.height
+      );
+
+      // Desenhar bola
+      ctx.fillStyle = CONFIG.COLORS.BALL;
+      ctx.beginPath();
+      ctx.arc(
+        gameState.ball.x,
+        gameState.ball.y,
+        gameState.ball.radius,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Desenhar texto de pausa
+      if (gameState.isPaused) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(0, 0, gameState.field.width, gameState.field.height);
+
+        ctx.font = 'bold 48px Arial';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('JOGO PAUSADO', gameState.field.width / 2, gameState.field.height / 2);
+
+        ctx.font = '24px Arial';
+        ctx.fillText('Pressione ESPAÇO para continuar', gameState.field.width / 2, gameState.field.height / 2 + 60);
+      }
+    }
+
+    // ============= LOOP PRINCIPAL =============
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ============= INICIAR JOGO =============
+    window.addEventListener('load', init);
+  </script>
+</body>
+
+</html>
